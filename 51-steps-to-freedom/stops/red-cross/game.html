@@ -103,6 +103,9 @@
         .bag[data-state="full"] { --bag-image: url('./assets/bag_state_full.png'); --bag-scale: 1.03; }
         .bag[data-state="overstuffed"] { --bag-image: url('./assets/bag_state_overstuffed.png'); --bag-scale: 1.1; }
         .bag.drag-over { background: var(--cream); border-color: var(--yellow); box-shadow: 0 0 0 8px #ffd50033; }
+        .bag.receiving::before { animation: bag-receive .32s ease-out; }
+        .item.collecting { visibility: hidden; pointer-events: none; }
+        .collection-flight { position: fixed; z-index: 15; object-fit: contain; pointer-events: none; }
         .item {
             position: absolute;
             width: 13%;
@@ -201,6 +204,9 @@
         .result-heading { margin: 0 0 8px; font-size: 1.4rem; }
         .result-message { margin: 0; line-height: 1.4; font-size: .95rem; }
         .result-collected { display: inline-block; margin: 14px 0 0; padding: 8px 12px; border-radius: 10px; background: var(--cream); font-size: .9rem; }
+        .first-try-badge { display: inline-block; margin: 0 0 14px; padding: 8px 16px; border-radius: 50px; background: var(--yellow); font-weight: bold; }
+        .celebration { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; pointer-events: none; z-index: 2; }
+        .confetti { position: absolute; top: -18px; width: 9px; height: 14px; animation: confetti-fall var(--duration) var(--delay) ease-in forwards; }
         .results-feedback { display: grid; gap: 12px; }
         .feedback-group { padding: 12px; border-radius: 14px; background: var(--lavender); }
         .feedback-group h3 { margin: 0 0 8px; font-size: .95rem; }
@@ -256,8 +262,14 @@
         .intro-instructions { margin: 20px 0; padding: 14px; border-radius: 16px; background: var(--lavender); font-size: .95rem; }
         .play-btn { min-width: 190px; padding: 15px 32px; background: var(--yellow); color: var(--purple); font-size: 1.1rem; }
         .intro-note { margin: 14px 0 0; color: #6a526a; font-size: .85rem; }
-        .sparkle { position: fixed; width: 16px; height: 16px; z-index: 10; background: var(--yellow); border-radius: 50%; animation: sparkle .7s ease-out forwards; pointer-events: none; }
-        @keyframes sparkle { from { opacity: 1; transform: scale(1); } to { opacity: 0; transform: scale(0) translateY(-35px); } }
+        .sparkle { position: fixed; width: 8px; height: 8px; z-index: 10; background: var(--yellow); border-radius: 50%; animation: sparkle .45s ease-out forwards; pointer-events: none; }
+        @keyframes sparkle { from { opacity: 1; transform: translate(-50%, -50%) scale(1); } to { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(0); } }
+        @keyframes bag-receive {
+            50% { transform: scale(calc(var(--bag-scale, .9) * 1.08)) rotate(-3deg); }
+        }
+        @keyframes confetti-fall {
+            to { transform: translate(var(--drift), var(--fall)) rotate(var(--spin)); opacity: 0; }
+        }
         @keyframes countdown-beat { 50% { transform: scale(1.12); } }
         @keyframes pressure-glow {
             0%, 100% { box-shadow: 0 0 0 4px #8b0000, 0 0 12px #8b000040; }
@@ -407,6 +419,14 @@
         let timerInterval = null;
         let gameEnded = false;
         let gameStarted = false;
+        let attemptsStarted = 0;
+        let hadPackingError = false;
+        const collectionEffects = new Map();
+        const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+        document.getElementById('go-bag').addEventListener('animationend', () => {
+            document.getElementById('go-bag').classList.remove('receiving');
+        });
 
         document.getElementById('play-button').focus({ preventScroll: true });
         document.getElementById('results').addEventListener('close', () => {
@@ -418,7 +438,7 @@
             item.querySelector('img').alt = '';
             item.title = item.textContent.trim();
             item.setAttribute('role', 'button');
-            item.setAttribute('aria-label', `${item.textContent.trim()}. Tap to move.`);
+            item.setAttribute('aria-label', `${item.textContent.trim()}. Tap to add to bag.`);
             item.addEventListener('click', () => toggleItem(item));
             item.addEventListener('keydown', event => {
                 if (event.key === 'Enter' || event.key === ' ') {
@@ -430,6 +450,8 @@
         });
 
         function startGame() {
+            if (gameStarted) return;
+            attemptsStarted++;
             gameStarted = true;
             document.getElementById('intro').hidden = true;
             document.body.classList.remove('modal-open');
@@ -439,14 +461,70 @@
         }
 
         function toggleItem(item) {
-            if (!gameStarted || gameEnded) return;
+            if (!gameStarted || gameEnded || collectionEffects.has(item)) return;
             const destination = item.closest('#go-bag')
                 ? document.getElementById('item-pool')
                 : document.getElementById('packed-items');
+            moveItem(item, destination);
+        }
+
+        function moveItem(item, destination) {
+            if (item.parentElement === destination) return;
+            const packing = destination.id === 'packed-items';
+            const image = item.querySelector('img');
+            const origin = image.getBoundingClientRect();
+            if (collectionEffects.has(item)) collectionEffects.get(item)();
+            if (packing && item.dataset.essential === 'false') hadPackingError = true;
+
+            // Commit immediately so checking the bag during a flight always scores the tap.
             destination.appendChild(item);
             updateBagState();
-            const rect = item.getBoundingClientRect();
-            createSparkles(rect.left + rect.width / 2, rect.top + rect.height / 2);
+            item.setAttribute('aria-label', `${item.textContent.trim()}. Tap to ${packing ? 'remove from' : 'add to'} bag.`);
+            if (reducedMotion.matches) return;
+
+            const bag = document.getElementById('go-bag');
+            const target = packing ? bag.getBoundingClientRect() : image.getBoundingClientRect();
+            const x = target.left + target.width / 2;
+            const y = target.top + target.height * (packing ? .42 : .5);
+            const dx = x - (origin.left + origin.width / 2);
+            const dy = y - (origin.top + origin.height / 2);
+            const flight = image.cloneNode();
+            flight.className = 'collection-flight game-effect';
+            flight.setAttribute('aria-hidden', 'true');
+            Object.assign(flight.style, {
+                left: `${origin.left}px`, top: `${origin.top}px`,
+                width: `${origin.width}px`, height: `${origin.height}px`
+            });
+            document.body.appendChild(flight);
+            item.classList.add('collecting');
+            const animation = flight.animate([
+                { transform: 'translate(0, 0) scale(1)', opacity: 1 },
+                { transform: `translate(${dx * .5}px, ${dy * .5 - 24}px) scale(.8)`, opacity: 1, offset: .5 },
+                { transform: `translate(${dx}px, ${dy}px) scale(${packing ? .15 : target.width / origin.width})`, opacity: packing ? 0 : 1 }
+            ], { duration: 480, easing: 'cubic-bezier(.22,.61,.36,1)', fill: 'forwards' });
+            const cleanup = () => {
+                animation.onfinish = null;
+                animation.cancel();
+                flight.remove();
+                item.classList.remove('collecting');
+                collectionEffects.delete(item);
+            };
+            collectionEffects.set(item, cleanup);
+            animation.onfinish = () => {
+                cleanup();
+                createSparkles(x, y);
+                if (packing) {
+                    bag.classList.remove('receiving');
+                    void bag.offsetWidth;
+                    bag.classList.add('receiving');
+                }
+            };
+        }
+
+        function clearEffects() {
+            collectionEffects.forEach(cleanup => cleanup());
+            document.querySelectorAll('.game-effect').forEach(effect => effect.remove());
+            document.getElementById('go-bag').classList.remove('receiving');
         }
 
         function updateTimer() {
@@ -501,6 +579,7 @@
 
         function drop(ev) {
             ev.preventDefault();
+            ev.stopPropagation();
             document.querySelectorAll('.drag-over').forEach(el => el.classList.remove('drag-over'));
             if (!gameStarted || gameEnded) return;
             const draggedItem = document.getElementById(ev.dataTransfer.getData('text'));
@@ -510,9 +589,7 @@
             const destination = ev.currentTarget.id === 'go-bag'
                 ? document.getElementById('packed-items')
                 : document.getElementById('item-pool');
-            destination.appendChild(draggedItem);
-            updateBagState();
-            createSparkles(ev.clientX, ev.clientY);
+            moveItem(draggedItem, destination);
         }
 
         function updateBagState() {
@@ -531,19 +608,49 @@
         }
 
         function createSparkles(x, y) {
-            for (let i = 0; i < 5; i++) {
+            if (reducedMotion.matches) return;
+            for (let i = 0; i < 8; i++) {
                 const sparkle = document.createElement('div');
-                sparkle.className = 'sparkle';
-                sparkle.style.left = (x + Math.random() * 40 - 20) + 'px';
-                sparkle.style.top = (y + Math.random() * 40 - 20) + 'px';
+                sparkle.className = 'sparkle game-effect';
+                sparkle.setAttribute('aria-hidden', 'true');
+                sparkle.style.left = x + 'px';
+                sparkle.style.top = y + 'px';
+                const angle = i * Math.PI / 4;
+                sparkle.style.setProperty('--dx', `${Math.cos(angle) * 34}px`);
+                sparkle.style.setProperty('--dy', `${Math.sin(angle) * 34}px`);
                 document.body.appendChild(sparkle);
 
                 setTimeout(() => sparkle.remove(), 1000);
             }
         }
 
+        function celebrateFirstTry() {
+            if (reducedMotion.matches) return;
+            const dialog = document.getElementById('results');
+            const layer = document.createElement('div');
+            layer.className = 'celebration game-effect';
+            layer.setAttribute('aria-hidden', 'true');
+            const colors = ['#ffd500', '#6c116c', '#ef6ca5', '#39bfb0', '#ff884d'];
+            for (let i = 0; i < 72; i++) {
+                const piece = document.createElement('i');
+                piece.className = 'confetti';
+                piece.style.left = `${Math.random() * 100}%`;
+                piece.style.background = colors[i % colors.length];
+                piece.style.borderRadius = i % 3 === 0 ? '50%' : '2px';
+                piece.style.setProperty('--drift', `${Math.random() * 140 - 70}px`);
+                piece.style.setProperty('--fall', `${dialog.scrollHeight + 40}px`);
+                piece.style.setProperty('--spin', `${Math.random() * 900 - 450}deg`);
+                piece.style.setProperty('--duration', `${1.5 + Math.random()}s`);
+                piece.style.setProperty('--delay', `${Math.random() * .7}s`);
+                layer.appendChild(piece);
+            }
+            dialog.appendChild(layer);
+            setTimeout(() => layer.remove(), 3400);
+        }
+
         function checkScore() {
             if (!gameStarted || gameEnded) return;
+            clearEffects();
             gameEnded = true;
             clearInterval(timerInterval);
             timerInterval = null;
@@ -576,11 +683,14 @@
             const board = document.getElementById('score-board');
             const totalEssentials = document.querySelectorAll('[data-essential="true"]').length;
             const collectedEssentials = document.querySelectorAll('#go-bag [data-essential="true"]').length;
+            const firstTryPerfect = attemptsStarted === 1 && !hadPackingError && extras.length === 0 && missing.length === 0;
 
             let heading, message;
             if (extras.length === 0 && missing.length === 0) {
-                heading = '🌟 Perfect!';
-                message = "You're a disaster preparedness expert!";
+                heading = firstTryPerfect ? '🎉 Perfect on your first try!' : '🌟 Perfect!';
+                message = firstTryPerfect
+                    ? 'Congratulations! Every essential, zero mistakes. You’re ready for an emergency!'
+                    : "You're a disaster preparedness expert!";
             } else if (collectedEssentials === totalEssentials) {
                 heading = 'Great job!';
                 message = 'You got all the essentials. Leave the extras behind next time!';
@@ -599,6 +709,7 @@
             board.innerHTML = `
                 <div class="results-layout ${hasFeedback ? '' : 'no-feedback'}">
                     <div class="results-summary">
+                        ${firstTryPerfect ? '<p class="first-try-badge">🏆 First-try champion</p>' : ''}
                         <p class="result-score">${Math.max(0, score)} <span>points</span></p>
                         <h3 class="result-heading">${heading}</h3>
                         <p class="result-message">${message}</p>
@@ -609,10 +720,13 @@
             `;
             document.body.classList.add('modal-open');
             document.getElementById('results').showModal();
+            if (firstTryPerfect) celebrateFirstTry();
             document.getElementById('results-restart').focus({ preventScroll: true });
         }
 
         function restartGame() {
+            clearEffects();
+            hadPackingError = false;
             gameEnded = false;
             gameStarted = false;
             timeLeft = GAME_DURATION;
@@ -629,6 +743,8 @@
 
             allItems.forEach(item => {
                 item.draggable = true;
+                item.style.opacity = '1';
+                item.setAttribute('aria-label', `${item.textContent.trim()}. Tap to add to bag.`);
                 pool.appendChild(item);
             });
 
