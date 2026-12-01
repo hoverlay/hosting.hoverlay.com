@@ -214,6 +214,130 @@
         .feedback-group li { padding: 4px 7px; border-radius: 6px; background: white; font-size: .8rem; line-height: 1.2; }
         .results-actions { display: flex; justify-content: center; margin-top: 20px; }
         .results-actions button { min-width: 160px; }
+        .results-actions { gap: 10px; flex-wrap: wrap; }
+        .results-actions .restart-btn { color: var(--purple); background: var(--lavender); border: 1px solid #36083633; }
+        .collectible-btn {
+            position: relative;
+            overflow: hidden;
+            flex-basis: 100%;
+            max-width: 420px;
+            padding: 18px 32px;
+            font-size: 1.35rem;
+            letter-spacing: .02em;
+            border: 3px solid var(--purple);
+            background: linear-gradient(180deg, #ffe45c, var(--yellow));
+            box-shadow: 0 6px 0 var(--purple-accent), 0 0 0 0 #ffd500b3;
+            animation: collectible-pulse 1.6s ease-in-out infinite, collectible-pop .5s cubic-bezier(.34,1.56,.64,1);
+        }
+        .collectible-btn::after {
+            content: '';
+            position: absolute;
+            top: 0; left: -60%;
+            width: 40%; height: 100%;
+            background: linear-gradient(100deg, transparent, #ffffffcc, transparent);
+            transform: skewX(-20deg);
+            animation: collectible-shine 2.4s ease-in-out infinite;
+            pointer-events: none;
+        }
+        .collectible-btn:hover { transform: translateY(-3px) scale(1.03); box-shadow: 0 9px 0 var(--purple-accent), 0 0 0 10px #ffd50055; }
+        @keyframes collectible-pulse {
+            0%, 100% { box-shadow: 0 6px 0 var(--purple-accent), 0 0 0 0 #ffd500b3; transform: scale(1); }
+            50% { box-shadow: 0 6px 0 var(--purple-accent), 0 0 0 14px #ffd50000; transform: scale(1.04); }
+        }
+        @keyframes collectible-shine { 0%, 55% { left: -60%; } 100% { left: 130%; } }
+        @keyframes collectible-pop { from { transform: scale(.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+        @media (max-height: 540px) and (orientation: landscape) {
+            .collectible-btn { padding: 12px 24px; font-size: 1.1rem; }
+        }
+
+        /* Collectible badge — same presentation as stops/bens/index.html */
+        .badge-overlay {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background: rgba(54, 8, 54, 0.85);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 2000;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 500ms ease-out;
+            padding: 20px;
+        }
+        .badge-overlay.show { opacity: 1; pointer-events: auto; }
+        .badge-container {
+            background: white;
+            border-radius: 16px;
+            padding: 15px 20px;
+            max-width: 400px;
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            transform: scale(0.5) rotateY(180deg);
+            transition: transform 600ms cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        .badge-overlay.show .badge-container { transform: scale(1) rotateY(0deg); }
+        .badge-title {
+            font-size: 1rem;
+            color: var(--purple);
+            text-align: center;
+            font-weight: bold;
+            letter-spacing: 0.05em;
+        }
+        .badge-image {
+            width: auto;
+            max-width: 340px;
+            max-height: 220px;
+            height: auto;
+            object-fit: contain;
+            filter: drop-shadow(0 8px 24px rgba(255, 213, 0, 0.45));
+            animation: badgeSpin 800ms ease-out;
+            -webkit-user-select: none;
+            user-select: none;
+        }
+        .badge-image-wrapper {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+        }
+        .save-instruction {
+            font-size: 0.85rem;
+            color: var(--purple);
+            text-align: center;
+            font-weight: bold;
+            max-width: 280px;
+            background: rgba(255, 213, 0, 0.18);
+            padding: 8px 14px;
+            border-radius: 8px;
+            border: 2px dashed var(--yellow);
+        }
+        @keyframes badgeSpin {
+            0% { transform: scale(0) rotate(-180deg); opacity: 0; }
+            60% { transform: scale(1.1) rotate(10deg); }
+            100% { transform: scale(1) rotate(0deg); opacity: 1; }
+        }
+        .badge-buttons {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            justify-content: center;
+            width: 100%;
+        }
+        .btn-download {
+            background: var(--yellow);
+            color: var(--purple);
+            padding: 10px 20px;
+            font-size: 0.95rem;
+            font-weight: bold;
+            box-shadow: 0 8px 18px rgba(255, 213, 0, 0.4);
+        }
+        .btn-download:hover { transform: translateY(-2px); box-shadow: 0 12px 26px rgba(255, 213, 0, 0.5); }
         @media (max-width: 560px) and (orientation: portrait) {
             .results-dialog { padding: 18px; }
             .results-dialog h2 { margin-bottom: 12px; font-size: 1.3rem; }
@@ -409,6 +533,7 @@
         <h2 id="results-title">Your go-bag results</h2>
         <div id="score-board"></div>
         <div class="results-actions">
+            <button id="results-collectible" class="collectible-btn" onclick="claimCollectible()" hidden>🎁 Get your collectible!</button>
             <button id="results-restart" onclick="restartGame()" autofocus>↻ Restart</button>
         </div>
     </dialog>
@@ -430,7 +555,7 @@
 
         document.getElementById('play-button').focus({ preventScroll: true });
         document.getElementById('results').addEventListener('close', () => {
-            document.body.classList.toggle('modal-open', !document.getElementById('intro').hidden);
+            document.body.classList.toggle('modal-open', !document.getElementById('intro').hidden || !!document.querySelector('.badge-overlay'));
         });
 
         document.querySelectorAll('.item').forEach(item => {
@@ -718,10 +843,92 @@
                     ${hasFeedback ? `<div class="results-feedback">${feedbackGroup('Remember to pack', missing)}${feedbackGroup('Leave behind', extras)}</div>` : ''}
                 </div>
             `;
+            const perfect = extras.length === 0 && missing.length === 0;
+            const collectibleBtn = document.getElementById('results-collectible');
+            const restartBtn = document.getElementById('results-restart');
+            collectibleBtn.hidden = !perfect;
+            restartBtn.classList.toggle('restart-btn', perfect);
+
             document.body.classList.add('modal-open');
             document.getElementById('results').showModal();
             if (firstTryPerfect) celebrateFirstTry();
-            document.getElementById('results-restart').focus({ preventScroll: true });
+            (perfect ? collectibleBtn : restartBtn).focus({ preventScroll: true });
+        }
+
+        function claimCollectible() {
+            clearEffects();
+            document.getElementById('results').close();
+            showBadge();
+        }
+
+        function showBadge() {
+            // Track badge display
+            const img = new Image();
+            img.src = 'https://tour.51stepstofreedom.org/track/REDCROSS_COLLECTIBLE';
+
+            // Create badge overlay
+            const badgeOverlay = document.createElement('div');
+            badgeOverlay.className = 'badge-overlay';
+            badgeOverlay.setAttribute('role', 'dialog');
+            badgeOverlay.setAttribute('aria-modal', 'true');
+            badgeOverlay.setAttribute('aria-label', 'You Found a Collectible!');
+
+            // Create badge container
+            const badgeContainer = document.createElement('div');
+            badgeContainer.className = 'badge-container';
+
+            // Title
+            const title = document.createElement('div');
+            title.className = 'badge-title';
+            title.textContent = 'You Found a Collectible!';
+            badgeContainer.appendChild(title);
+
+            // Badge image wrapper
+            const imageWrapper = document.createElement('div');
+            imageWrapper.className = 'badge-image-wrapper';
+
+            // Badge image
+            const badgeImg = document.createElement('img');
+            badgeImg.className = 'badge-image';
+            badgeImg.src = './assets/Collectible-Redcross-V02.png';
+            badgeImg.alt = 'American Red Cross Collectible';
+            imageWrapper.appendChild(badgeImg);
+
+            // Save instruction
+            const instruction = document.createElement('div');
+            instruction.className = 'save-instruction';
+            instruction.textContent = 'Tap and hold the collectible to save to your photos';
+            imageWrapper.appendChild(instruction);
+
+            badgeContainer.appendChild(imageWrapper);
+
+            // Buttons
+            const buttonContainer = document.createElement('div');
+            buttonContainer.className = 'badge-buttons';
+
+            const closeBtn = document.createElement('button');
+            closeBtn.className = 'btn btn-download';
+            closeBtn.textContent = 'Done';
+            closeBtn.onclick = () => {
+                badgeOverlay.classList.remove('show');
+                setTimeout(() => {
+                    badgeOverlay.remove();
+                    // Send event to Unity to close the browser
+                    location.href = `space://do?action=send_event&event_message=sent&when_done=hide`;
+                }, 500);
+            };
+            buttonContainer.appendChild(closeBtn);
+
+            badgeContainer.appendChild(buttonContainer);
+            badgeOverlay.appendChild(badgeContainer);
+            document.body.appendChild(badgeOverlay);
+            document.body.classList.add('modal-open');
+
+            // Trigger animation
+            setTimeout(() => {
+                badgeOverlay.classList.add('show');
+                closeBtn.focus({ preventScroll: true });
+            }, 10);
         }
 
         function restartGame() {
