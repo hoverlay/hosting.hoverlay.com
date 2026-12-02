@@ -125,12 +125,9 @@
             { event: 'angel',  label: 'Angel',  img: './assets/angel.png' },
         ];
 
-        // Minimum gap between events sent to the space. Taps inside the gap still
-        // update the highlight; the latest choice is sent once the gap passes.
-        const SEND_GAP_MS = 600;
-        let lastSent = 0;
-        let pendingEvent = null;
-        let pendingTimer = null;
+        // Brief pause so the gold highlight shows before the webview closes.
+        const CLOSE_DELAY_MS = 250;
+        let chosen = false;
 
         const carousel = document.getElementById('carousel');
 
@@ -148,25 +145,24 @@
         });
 
         function selectWings(poster) {
-            document.querySelectorAll('.poster.selected').forEach(p => p.classList.remove('selected'));
+            if (chosen) return;
+            chosen = true;
             poster.classList.add('selected');
 
-            pendingEvent = poster.dataset.event;
-            const wait = SEND_GAP_MS - (Date.now() - lastSent);
-            if (wait <= 0) {
-                flushEvent();
-            } else if (!pendingTimer) {
-                pendingTimer = setTimeout(flushEvent, wait);
-            }
+            // Send the choice and close the webview.
+            setTimeout(() => {
+                location.href = `space://do?action=send_event&event_message=${poster.dataset.event}&when_done=hide`;
+            }, CLOSE_DELAY_MS);
+            // Fallback in case the webview hides without firing visibilitychange.
+            setTimeout(() => { chosen = false; }, 2000);
         }
 
-        function flushEvent() {
-            pendingTimer = null;
-            if (!pendingEvent) return;
-            lastSent = Date.now();
-            location.href = `space://do?action=send_event&event_message=${pendingEvent}`;
-            pendingEvent = null;
-        }
+        // If the webview is reopened without reloading, let them pick again.
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState !== 'visible') return;
+            chosen = false;
+            document.querySelectorAll('.poster.selected').forEach(p => p.classList.remove('selected'));
+        });
 
         // Scale fonts to the webview height, then nudge the carousel to hint that it swipes.
         document.addEventListener('DOMContentLoaded', () => {
