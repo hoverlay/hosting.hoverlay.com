@@ -65,8 +65,7 @@
       color: var(--silver);
       text-align: center;
       font-weight: bold;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
+      letter-spacing: 0.05em;
     }
 
     .badge-image-wrapper {
@@ -77,10 +76,10 @@
     }
 
     .badge-image {
-      width: auto;
-      max-width: 340px;
-      max-height: 220px;
-      height: auto;
+      /* Fixed box so every collectible renders the same size regardless of image shape */
+      width: 340px;
+      max-width: 100%;
+      height: 220px;
       object-fit: contain;
       filter: drop-shadow(0 8px 24px var(--accent-soft));
       animation: badgeSpin 800ms ease-out;
