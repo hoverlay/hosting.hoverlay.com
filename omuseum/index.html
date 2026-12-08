@@ -441,9 +441,8 @@
                 subtitle: 'Snap photos with the King!',
                 image: './assets/images/graceland-room-2.jpg',
                 spacePid: 'gxo',
-                questionType: 'multiple',
-                question: 'What can you play in the Graceland Room?',
-                options: ['Pool', 'Darts', 'Pinball', 'Chess'],
+                questionType: 'text',
+                question: 'In one word, what machine can you play in this room (hint: it takes quarters)?',
                 answer: 'Pinball',
             },
             {
@@ -453,9 +452,8 @@
                 image: './assets/images/safari-room.jpg',
                 spacePid: 'jivb',
                 //spacePid: 'pkre',
-                questionType: 'multiple',
-                question: 'Which animal is known as the king of the jungle?',
-                options: ['Zebra', 'Lion', 'Elephant', 'Giraffe'],
+                questionType: 'text',
+                question: 'What animal is on the lid of the toilet?',
                 answer: 'Lion',
             },
             {       
@@ -492,10 +490,9 @@
                 subtitle: 'Did you say spies?',
                 image: './assets/images/amnesia-room-2.jpg',
                 spacePid: 'vosn',
-                questionType: 'multiple',
-                question: 'What floor are we on?',
-                options: ['First', 'Second', 'Third'],
-                answer: 'First',
+                questionType: 'text',
+                question: 'What color is the piano in this room?',
+                answer: ['White', 'Gray', 'Grey'],
             },
             {
                 id: 'gate',
@@ -516,10 +513,9 @@
                 subtitle: 'Reveal your inner angel',
                 image: './assets/images/ballroom.jpg',
                 spacePid: '47102',
-                questionType: 'multiple',
-                question: 'What is on the ceiling of the archway leading into this room?',
-                options: ['Legos', 'Cherubs', 'Clouds'],
-                answer: 'Clouds',
+                questionType: 'text',
+                question: 'How many chandeliers are in this room?',
+                answer: '8',
             },
             {
                 id: 'tattoo',
@@ -528,7 +524,7 @@
                 image: './assets/images/tattoo-room.jpg',
                 spacePid: 'xi5s',
                 questionType: 'text',
-                question: 'How many tattoo photos are on the walls?',
+                question: 'How many tattoo portraits are on the walls in this room?',
                 answer: '8',
             }
         ];
@@ -665,7 +661,8 @@
             
             if (!unlockedCards.has(cardData.id)) {
                 const answer = await showQuestion(cardData);
-                if (answer.toLowerCase() === cardData.answer.toLowerCase()) {
+                const accepted = [].concat(cardData.answer).map(a => a.toLowerCase());
+                if (accepted.includes(answer.toLowerCase())) {
                     unlockCard(cardElement, cardData.id);
                     loadSpace(cardData.spacePid);
                 } else {
